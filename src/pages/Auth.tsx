@@ -41,7 +41,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       if (!email) return setError("Enter your email address to receive a reset link.");
       if (!supabase) return setError("Authentication is not configured. " + "Add your Supabase URL and anon key to .env.local.");
       setLoading(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}reset-password` });
       setLoading(false);
       if (resetError) setError(resetError.message); else setSuccess("If an account exists for this address, a password reset link is on its way.");
       return;

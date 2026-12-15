@@ -46,6 +46,12 @@ alter table public.recognition_sessions enable row level security;
 alter table public.recognition_history enable row level security;
 alter table public.sign_library enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select on public.sign_library to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update on public.recognition_sessions to authenticated;
+grant select, insert, delete on public.recognition_history to authenticated;
+
 drop policy if exists "Profiles are private to their owner" on public.profiles;
 drop policy if exists "Users can create their own profile" on public.profiles;
 drop policy if exists "Users can update their own profile" on public.profiles;

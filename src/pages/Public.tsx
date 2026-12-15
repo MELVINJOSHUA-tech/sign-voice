@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, HeartHandshake, Menu, Mic2, MoveRight, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
 import { useState } from "react";
 
@@ -12,7 +12,7 @@ function PublicNav() {
     <div className="nav-inner"><Brand />
       <button className="icon-button mobile-nav-toggle" aria-label="Toggle navigation" onClick={() => setOpen(!open)}>{open ? <X size={21} /> : <Menu size={21} />}</button>
       <nav className={open ? "nav-links nav-open" : "nav-links"}>
-        <a href="/#home" onClick={() => setOpen(false)}>Home</a><a href="/#how-it-works" onClick={() => setOpen(false)}>How it works</a><a href="/#features" onClick={() => setOpen(false)}>Features</a><Link to="/about" onClick={() => setOpen(false)}>About</Link>
+        <Link to="/#home" onClick={() => setOpen(false)}>Home</Link><Link to="/#how-it-works" onClick={() => setOpen(false)}>How it works</Link><Link to="/#features" onClick={() => setOpen(false)}>Features</Link><Link to="/about" onClick={() => setOpen(false)}>About</Link>
         <div className="nav-auth"><Link className="button button-quiet" to="/login">Sign in</Link><Link className="button button-primary nav-cta" to="/register">Get started <ArrowRight size={15} /></Link></div>
       </nav>
     </div>
@@ -44,9 +44,9 @@ function Footer() {
   return <footer className="public-footer">
     <div className="footer-main">
       <div className="footer-brand"><Brand /><p>Making everyday communication a little more human.</p><a className="footer-email" href="mailto:hello@signvoice.app">hello@signvoice.app</a></div>
-      <div className="footer-col"><b>Explore</b><a href="/#how-it-works">How it works</a><a href="/#features">Features</a><Link to="/about">Our story</Link><Link to="/app/library">Sign library</Link></div>
+      <div className="footer-col"><b>Explore</b><Link to="/#how-it-works">How it works</Link><Link to="/#features">Features</Link><Link to="/about">Our story</Link><Link to="/app/library">Sign library</Link></div>
       <div className="footer-col"><b>Your account</b><Link to="/register">Get started</Link><Link to="/login">Sign in</Link><Link to="/forgot-password">Reset password</Link></div>
-      <div className="footer-col"><b>Good to know</b><a href="/#faq">FAQs</a><a href="mailto:hello@signvoice.app">Contact</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/about">Accessibility</Link></div>
+      <div className="footer-col"><b>Good to know</b><Link to="/#faq">FAQs</Link><a href="mailto:hello@signvoice.app">Contact</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/about">Accessibility</Link></div>
     </div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} Sign Voice. Made with care, for everyone.</span><span><ShieldCheck size={14} /> Designed with accessibility in mind</span></div>
   </footer>;
@@ -61,6 +61,7 @@ const faqs = [
 
 export function HomePage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const navigate = useNavigate();
   return <div className="public-page">
     <PublicNav />
     <section className="hero-section" id="home"><div className="hero-inner">
@@ -89,7 +90,7 @@ export function HomePage() {
         <article className="feature-card"><span className="feature-icon feature-icon-peach"><ActivityIcon /></span><h3>See your progress</h3><p>Review your own history and usage insights. Your activity stays yours.</p><div className="mini-chart"><i style={{ height: "28%" }} /><i style={{ height: "45%" }} /><i style={{ height: "36%" }} /><i style={{ height: "69%" }} /><i style={{ height: "53%" }} /><i style={{ height: "90%" }} /><i style={{ height: "62%" }} /><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></article></div>
     </section>
 
-    <section className="preview-section"><div className="preview-inner"><div className="preview-copy"><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className="preview-ui"><div className="preview-top"><span><i /> Translator preview</span><span>Ready when you are</span></div><div className="preview-cam"><div className="preview-person"><span className="preview-face" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">Camera turns on only when you choose</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result"><div><span>RECOGNIZED WORD</span><strong>Ready to begin</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => window.location.assign("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
+    <section className="preview-section"><div className="preview-inner"><div className="preview-copy"><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className="preview-ui"><div className="preview-top"><span><i /> Translator preview</span><span>Ready when you are</span></div><div className="preview-cam"><div className="preview-person"><span className="preview-face" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">Camera turns on only when you choose</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result"><div><span>RECOGNIZED WORD</span><strong>Ready to begin</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => navigate("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
 
     <section className="impact-section"><div className="impact-art"><div className="impact-circle"><div className="impact-person impact-person-a">◉</div><div className="impact-person impact-person-b">◉</div><span className="impact-heart">♡</span></div><span className="impact-doodle impact-doodle-a">✦</span><span className="impact-doodle impact-doodle-b">〰</span></div><div className="impact-copy"><span className="eyebrow">ACCESSIBILITY IS CONNECTION</span><h2>Everyone deserves<br />to be <em>understood.</em></h2><p>For millions of people, sign language is how they share a thought, tell a story, and feel seen. We believe helpful technology can make more of those everyday moments possible.</p><p>Sign Voice is an assistive tool—not a replacement for interpreters or the richness of human communication. It is one more way to meet each other halfway.</p><Link className="text-link" to="/about">Our approach to accessibility <ArrowRight size={16} /></Link></div></section>
 
