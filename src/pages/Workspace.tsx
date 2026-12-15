@@ -368,7 +368,7 @@ export function TranslatorPage() {
       startupStage = "hand tracking setup";
       if (!landmarkerRef.current) {
         const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
-        const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm");
+        const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm");
         const modelAssetPath = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
         try {
           landmarkerRef.current = await HandLandmarker.createFromOptions(files, {
