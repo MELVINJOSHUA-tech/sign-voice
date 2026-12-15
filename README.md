@@ -18,6 +18,7 @@ The `main` branch deploys automatically to GitHub Pages. Add these repository Ac
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY` (the browser-safe publishable/anon key, never a service-role or secret key)
+- `VITE_RECOGNITION_API_URL` (optional until the recognition API is deployed; use its public HTTPS base URL)
 
 After enabling Pages with **GitHub Actions** as the build source, add `https://melvinjoshua-tech.github.io/sign-voice/**` to the Supabase Auth redirect URL allow list. The frontend is served from the `/sign-voice/` path.
 
@@ -25,9 +26,9 @@ After enabling Pages with **GitHub Actions** as the build source, add `https://m
 
 1. Use Python 3.10–3.12 and install `backend/requirements.txt`.
 2. Set `SIGN_VOICE_MODEL_PATH` to a trusted, trained scikit-learn classifier artifact. The model must accept a single row of 63 values (21 hand landmarks × x/y/z) and implement `predict_proba`.
-3. Set `SIGN_VOICE_ALLOWED_ORIGINS` to the frontend origin(s) when deploying.
+3. Set `SIGN_VOICE_ALLOWED_ORIGINS` to the frontend origin(s) when deploying, such as `https://melvinjoshua-tech.github.io`.
 4. Run `uvicorn main:app --app-dir backend --reload --host 127.0.0.1 --port 8000`.
-5. Set `VITE_RECOGNITION_API_URL` to that service URL in `.env.local`.
+5. Set `VITE_RECOGNITION_API_URL` to that service URL in `.env.local` for development, or as a GitHub Actions variable for Pages deployments.
 
 The model file is not included because no trained model was supplied. The API reports `model_unavailable` from `/health` and returns HTTP 503 from `/predict` until a compatible model is configured. No recognition results are fabricated. The browser needs camera access (HTTPS in production, or localhost in development); MediaPipe's hand-landmarker task and WASM are loaded from their public CDN.
 

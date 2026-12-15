@@ -7,7 +7,8 @@ import { useAuth } from "../lib/auth";
 import { clearRecognitions, createRecognitionSession, fetchRecognitions, fetchSigns, finishRecognitionSession, saveRecognition, type Recognition, type Sign } from "../lib/data";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-const apiUrl = (import.meta.env.VITE_RECOGNITION_API_URL as string | undefined) || "http://localhost:8000";
+const configuredApiUrl = (import.meta.env.VITE_RECOGNITION_API_URL as string | undefined)?.trim();
+const apiUrl = configuredApiUrl || (import.meta.env.DEV ? "http://localhost:8000" : "");
 
 function getErrorMessage(error: unknown) {
   if (error instanceof Error) return error.message;
@@ -304,10 +305,16 @@ export function TranslatorPage() {
 
   const predict = useCallback(async (landmarks: number[]) => {
     try {
-      const response = await fetch(`${apiUrl.replace(/\/$/, "")}/predict`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ landmarks }),
-      });
+      if (!apiUrl) throw new Error("Sign recognition is not configured for this site. Deploy the recognition API and set VITE_RECOGNITION_API_URL.");
+      let response: Response;
+      try {
+        response = await fetch(`${apiUrl.replace(/\/$/, "")}/predict`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ landmarks }),
+        });
+      } catch {
+        throw new Error("Could not reach the recognition API. Check its deployment URL and CORS settings.");
+      }
       if (!response.ok) {
         const detail = await response.text();
         throw new Error(response.status === 503 ? "The gesture model is not configured yet. Add a trained classifier to the recognition service." : `Recognition service returned ${response.status}: ${detail.slice(0, 200)}`);
@@ -329,7 +336,7 @@ export function TranslatorPage() {
         }
       }
     } catch (e) {
-      setStatus("unavailable"); setError(e instanceof Error ? e.message : "Recognition API is unavailable.");
+      setStatus("unavailable"); setError(getErrorMessage(e));
       runningRef.current = false;
     }
   }, [speak, user]);
@@ -421,7 +428,7 @@ export function TranslatorPage() {
   }
   function clearTranscript() { setTranscript([]); setWord(""); setConfidence(0); }
 
-  return <div className="workspace-page translator-page"><PageHeading eyebrow="YOUR WORDS, IN REAL TIME" title="Live translator" description="Find a comfortable spot, place your hands in view, and let the conversation begin." action={<span className={`status-pill status-${status}`}><i />{status === "detecting" ? "Recognizing signs" : status === "loading" ? "Setting up…" : status === "ready" ? "Camera is on" : status === "unavailable" ? "Model unavailable" : "Camera is off"}</span>} />
+  return <div className="workspace-page translator-page"><PageHeading eyebrow="YOUR WORDS, IN REAL TIME" title="Live translator" description="Find a comfortable spot, place your hands in view, and let the conversation begin." action={<span className={`status-pill status-${status}`}><i />{status === "detecting" ? "Recognizing signs" : status === "loading" ? "Setting up…" : status === "ready" ? "Camera is on" : status === "unavailable" ? "Recognition unavailable" : "Camera is off"}</span>} />
     {!isSupabaseConfigured && <AlertMessage>Connect Supabase before starting a saved translation session. {configurationLink()}</AlertMessage>}
     {error && <div className="inline-alert"><CircleAlert size={17} /><span>{error}</span><button onClick={() => setError("")}><X size={15} /></button></div>}
     <div className="translator-grid"><div className="translator-main"><section className="camera-panel">
