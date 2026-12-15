@@ -9,6 +9,15 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 const apiUrl = (import.meta.env.VITE_RECOGNITION_API_URL as string | undefined) || "http://localhost:8000";
 
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string" && error.trim()) return error;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string" && error.message.trim()) {
+    return error.message;
+  }
+  return "An unexpected error occurred.";
+}
+
 function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: React.ReactNode }) {
   return <div className="page-heading"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action}</div>;
 }
@@ -345,14 +354,18 @@ export function TranslatorPage() {
 
   const startCamera = useCallback(async () => {
     setError(""); setStatus("loading");
+    let startupStage = "translator setup";
     try {
       if (!supabase || !user) throw new Error("Sign in with a connected Supabase project to save recognition sessions.");
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires HTTPS or localhost in a supported browser.");
       const facingMode = localStorage.getItem("signvoice-facing") || "user";
+      startupStage = "camera access";
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       streamRef.current = stream;
+      startupStage = "camera preview";
       if (!videoRef.current) throw new Error("Camera preview could not be initialized.");
       videoRef.current.srcObject = stream; await videoRef.current.play();
+      startupStage = "hand tracking setup";
       if (!landmarkerRef.current) {
         const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
         const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm");
@@ -368,6 +381,7 @@ export function TranslatorPage() {
         }
       }
       setSavedCount(0); lastSavedRef.current = ""; stableRef.current = { word: "", count: 0 };
+      startupStage = "recognition session creation";
       sessionRef.current = await createRecognitionSession(user.id);
       runningRef.current = true; setRunning(true); setStatus("ready");
       const process = async () => {
@@ -390,7 +404,7 @@ export function TranslatorPage() {
       void process();
     } catch (e) {
       streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null;
-      setRunning(false); setStatus("error"); setError(e instanceof Error ? e.message : "Could not start the camera.");
+      setRunning(false); setStatus("error"); setError(`${startupStage} failed: ${getErrorMessage(e)}`);
     }
   }, [drawLandmarks, predict, user]);
 
