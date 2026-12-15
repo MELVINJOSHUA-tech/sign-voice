@@ -57,7 +57,14 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       if (!supabase) return setError("Authentication is not configured. Add your Supabase URL and anon key to .env.local.");
       localStorage.setItem("signvoice-remember", form.get("remember") ? "true" : "false");
       setLoading(true);
-      const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } });
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
+        },
+      });
       setLoading(false);
       if (authError) setError(authError.message);
       else if (data.session) navigate("/app/onboarding");
