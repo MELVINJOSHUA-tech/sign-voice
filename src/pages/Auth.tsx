@@ -13,6 +13,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [confirmationEmail, setConfirmationEmail] = useState("");
+  const [showResendConfirmation, setShowResendConfirmation] = useState(false);
   const navigate = useNavigate();
   const isLogin = mode === "login";
   const isRegister = mode === "register";
@@ -21,6 +23,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(""); setSuccess("");
+    setShowResendConfirmation(false);
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
@@ -68,15 +71,38 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       setLoading(false);
       if (authError) setError(authError.message);
       else if (data.session) navigate("/app/onboarding");
-      else setSuccess("Your account is ready. Check your email to confirm your address, then sign in.");
+      else {
+        setConfirmationEmail(email);
+        setShowResendConfirmation(true);
+        setSuccess("Check your email to confirm your address. Use the newest confirmation email.");
+      }
       return;
     }
     if (!supabase) return setError("Authentication is not configured. Add your Supabase URL and anon key to .env.local.");
     setLoading(true);
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (authError) setError(authError.message);
+    if (authError) {
+      setError(authError.message);
+      if (authError.code === "email_not_confirmed") {
+        setConfirmationEmail(email);
+        setShowResendConfirmation(true);
+      }
+    }
     else navigate("/app/dashboard");
+  }
+
+  async function resendConfirmation() {
+    if (!supabase || !confirmationEmail) return;
+    setError(""); setSuccess(""); setLoading(true);
+    const { error: resendError } = await supabase.auth.resend({
+      type: "signup",
+      email: confirmationEmail,
+      options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString() },
+    });
+    setLoading(false);
+    if (resendError) setError(resendError.message);
+    else setSuccess("A fresh confirmation email is on its way. Use the newest link.");
   }
 
   return <div className="auth-page">
@@ -110,6 +136,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           {error && <div className="form-error" role="alert">{error}</div>}
           {success && <div className="form-success" role="status"><Check size={17} />{success}</div>}
           {success && isReset ? <Link className="button button-primary auth-submit" to="/login">Back to sign in <span>→</span></Link> : <button className="button button-primary auth-submit" disabled={loading}>{loading ? <><span className="spinner spinner-white" /> Please wait…</> : isLogin ? "Sign in" : isRegister ? "Create account" : isReset ? "Update password" : "Send reset link"}<span>→</span></button>}
+          {showResendConfirmation && <button className="text-button" type="button" disabled={loading} onClick={resendConfirmation}>Resend confirmation email</button>}
         </form>
         <p className="auth-switch">{isLogin ? <>New to Sign Voice? <Link to="/register">Create an account</Link></> : isRegister ? <>Already have an account? <Link to="/login">Sign in</Link></> : isReset ? <>Reset link expired? <Link to="/forgot-password">Request another</Link></> : <>Remembered it? <Link to="/login">Back to sign in</Link></>}</p>
       </div>
