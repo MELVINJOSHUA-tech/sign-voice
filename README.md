@@ -32,6 +32,8 @@ After enabling Pages with **GitHub Actions** as the build source, add `https://m
 
 The model file is not included because no trained model was supplied. The API reports `model_unavailable` from `/health` and returns HTTP 503 from `/predict` until a compatible model is configured. No recognition results are fabricated. The browser needs camera access (HTTPS in production, or localhost in development); MediaPipe's hand-landmarker task and WASM are loaded from their public CDN.
 
+To deploy the recognition service on Render, deploy this repository using [`render.yaml`](render.yaml). After deploying, set `VITE_RECOGNITION_API_URL` in the GitHub Actions variables and redeploy the Pages site.
+
 ## Privacy and data
 
 - Camera video is processed locally by MediaPipe and never uploaded or recorded.

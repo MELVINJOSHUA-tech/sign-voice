@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: sign-voice-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SIGN_VOICE_ALLOWED_ORIGINS
+        value: https://melvinjoshua-tech.github.io
