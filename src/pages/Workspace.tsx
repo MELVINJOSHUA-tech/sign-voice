@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { HandLandmarker as HandLandmarkerType } from "@mediapipe/tasks-vision";
-import { Activity, ArrowDownRight, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleAlert, Copy, Download, Filter, Hand, Mic2, Pause, Play, Search, Settings2, ShieldCheck, Sparkles, Trash2, Volume2, X } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleAlert, Copy, Download, Filter, Hand, Mic2, Pause, Play, RefreshCw, Search, Settings2, ShieldCheck, Sparkles, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { clearRecognitions, createRecognitionSession, fetchRecognitions, fetchSigns, finishRecognitionSession, saveRecognition, type Recognition, type Sign } from "../lib/data";
@@ -267,6 +267,9 @@ export function TranslatorPage() {
   const lastSpokenRef = useRef<{ word: string; time: number }>({ word: "", time: 0 });
   const lastSavedRef = useRef("");
   const stableRef = useRef<{ word: string; count: number }>({ word: "", count: 0 });
+  const pausedRef = useRef(false);
+  const predictionInFlightRef = useRef(false);
+  const lastPredictionAtRef = useRef(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "detecting" | "unavailable" | "error">("idle");
   const [error, setError] = useState("");
@@ -277,9 +280,13 @@ export function TranslatorPage() {
   const [savedCount, setSavedCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [speech, setSpeech] = useState(localStorage.getItem("signvoice-voice") !== "off");
+  const [paused, setPaused] = useState(false);
+  const [recognitionRejected, setRecognitionRejected] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">(localStorage.getItem("signvoice-facing") === "environment" ? "environment" : "user");
 
   const stopCamera = useCallback(async () => {
     runningRef.current = false; setRunning(false);
+    pausedRef.current = false; setPaused(false);
     if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -304,6 +311,11 @@ export function TranslatorPage() {
   }, [speech]);
 
   const predict = useCallback(async (landmarks: number[]) => {
+    if (pausedRef.current || predictionInFlightRef.current) return;
+    const now = Date.now();
+    if (now - lastPredictionAtRef.current < 500) return;
+    lastPredictionAtRef.current = now;
+    predictionInFlightRef.current = true;
     try {
       if (!apiUrl) throw new Error("Sign recognition is not configured for this site. Deploy the recognition API and set VITE_RECOGNITION_API_URL.");
       let response: Response;
@@ -320,10 +332,18 @@ export function TranslatorPage() {
         throw new Error(response.status === 503 ? "The gesture model is not configured yet. Add a trained classifier to the recognition service." : `Recognition service returned ${response.status}: ${detail.slice(0, 200)}`);
       }
       const result = await response.json() as { word: string; confidence: number };
-      if (!result.word || result.confidence < 0.78) { stableRef.current = { word: "", count: 0 }; return; }
+      if (!Number.isFinite(result.confidence) || result.confidence < 0.78) {
+        stableRef.current = { word: "", count: 0 };
+        lastSavedRef.current = "";
+        setWord(""); setConfidence(Number.isFinite(result.confidence) ? result.confidence : 0);
+        setRecognitionRejected(true);
+        setStatus("ready");
+        return;
+      }
+      setRecognitionRejected(false);
       if (stableRef.current.word === result.word) stableRef.current.count++;
       else stableRef.current = { word: result.word, count: 1 };
-      if (stableRef.current.count < 2) return;
+      if (stableRef.current.count < 3) return;
       setWord(result.word); setConfidence(result.confidence); setStatus("detecting");
       if (lastSavedRef.current !== result.word) {
         lastSavedRef.current = result.word;
@@ -339,6 +359,7 @@ export function TranslatorPage() {
       setStatus("unavailable"); setError(getErrorMessage(e));
       runningRef.current = false;
     }
+    finally { predictionInFlightRef.current = false; }
   }, [speak, user]);
 
   const drawLandmarks = useCallback((points: { x: number; y: number }[][]) => {
@@ -359,13 +380,13 @@ export function TranslatorPage() {
     }
   }, []);
 
-  const startCamera = useCallback(async () => {
+  const startCamera = useCallback(async (forcedFacing?: "user" | "environment") => {
     setError(""); setStatus("loading");
     let startupStage = "translator setup";
     try {
       if (!supabase || !user) throw new Error("Sign in with a connected Supabase project to save recognition sessions.");
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires HTTPS or localhost in a supported browser.");
-      const facingMode = localStorage.getItem("signvoice-facing") || "user";
+      const facingMode = forcedFacing ?? cameraFacing;
       startupStage = "camera access";
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       streamRef.current = stream;
@@ -398,7 +419,14 @@ export function TranslatorPage() {
           const hands = result.landmarks ?? [];
           drawLandmarks(hands);
           if (hands.length && runningRef.current) {
-            const flattened = hands[0].flatMap((point) => [point.x, point.y, point.z]);
+            const flattened: number[] = [];
+            for (const hand of hands.slice(0, 2)) {
+              const wrist = hand[0];
+              const points = hand.map((point) => [point.x - wrist.x, point.y - wrist.y, point.z - wrist.z]);
+              const scale = Math.max(...points.map((point) => Math.abs(point[0]) + Math.abs(point[1]) + Math.abs(point[2]))) || 1;
+              points.forEach((point) => flattened.push(point[0] / scale, point[1] / scale, point[2] / scale));
+            }
+            while (flattened.length < 126) flattened.push(0);
             await predict(flattened);
           } else {
             stableRef.current = { word: "", count: 0 };
@@ -411,9 +439,39 @@ export function TranslatorPage() {
       void process();
     } catch (e) {
       streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null;
-      setRunning(false); setStatus("error"); setError(`${startupStage} failed: ${getErrorMessage(e)}`);
+      let message = getErrorMessage(e);
+      if (e instanceof DOMException) {
+        if (e.name === "NotAllowedError" || e.name === "PermissionDeniedError") message = "Camera permission was denied. Allow camera access in your browser settings, then try again.";
+        if (e.name === "NotFoundError" || e.name === "DevicesNotFoundError") message = "No camera device was found. Connect a camera and try again.";
+        if (e.name === "NotReadableError" || e.name === "TrackStartError") message = "The camera is busy or unavailable. Close other apps using it, then try again.";
+        if (e.name === "OverconstrainedError") message = "The selected camera mode is unavailable. Switch cameras and try again.";
+      }
+      setRunning(false); setStatus("error"); setError(`${startupStage} failed: ${message}`);
     }
-  }, [drawLandmarks, predict, user]);
+  }, [cameraFacing, drawLandmarks, predict, user]);
+
+  const switchCamera = useCallback(async () => {
+    if (status === "loading") return;
+    const next = cameraFacing === "user" ? "environment" : "user";
+    if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setCameraFacing(next);
+    localStorage.setItem("signvoice-facing", next);
+    if (runningRef.current) await startCamera(next);
+  }, [cameraFacing, startCamera, status]);
+
+  function togglePause() {
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    setPaused(next);
+    stableRef.current = { word: "", count: 0 };
+    setRecognitionRejected(false);
+    setStatus(next ? "ready" : "ready");
+  }
+
+  function undoLastSign() {
+    setTranscript((current) => current.slice(0, -1));
+  }
 
   useEffect(() => () => {
     runningRef.current = false;
@@ -426,7 +484,7 @@ export function TranslatorPage() {
     try { await navigator.clipboard.writeText(transcript.join(" ")); setCopied(true); window.setTimeout(() => setCopied(false), 1800); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not copy to clipboard."); }
   }
-  function clearTranscript() { setTranscript([]); setWord(""); setConfidence(0); }
+  function clearTranscript() { setTranscript([]); setWord(""); setConfidence(0); setRecognitionRejected(false); lastSavedRef.current = ""; }
 
   return <div className="workspace-page translator-page"><PageHeading eyebrow="YOUR WORDS, IN REAL TIME" title="Live translator" description="Find a comfortable spot, place your hands in view, and let the conversation begin." action={<span className={`status-pill status-${status}`}><i />{status === "detecting" ? "Recognizing signs" : status === "loading" ? "Setting up…" : status === "ready" ? "Camera is on" : status === "unavailable" ? "Recognition unavailable" : "Camera is off"}</span>} />
     {!isSupabaseConfigured && <AlertMessage>Connect Supabase before starting a saved translation session. {configurationLink()}</AlertMessage>}
@@ -440,14 +498,22 @@ export function TranslatorPage() {
         {running && <div className="camera-label"><span className="pulse-dot" />LIVE · HAND TRACKING</div>}
         <div className="camera-corners"><i /><i /><i /><i /></div>
       </div>
-      <div className="camera-controls">{!running ? <button className="button button-primary" onClick={() => void startCamera()} disabled={status === "loading"}><Play size={16} fill="currentColor" />{status === "loading" ? "Setting up camera…" : "Start camera"}</button> : <button className="button button-stop" onClick={() => void stopCamera()}><Pause size={16} />Stop camera</button>}<span className="privacy-caption"><ShieldCheck size={14} /> Your video is never recorded</span><button className={`speech-toggle ${speech ? "on" : ""}`} onClick={() => { setSpeech(!speech); localStorage.setItem("signvoice-voice", speech ? "off" : "default"); }}><Volume2 size={15} /> Speech {speech ? "on" : "off"}</button></div>
+      <div className="camera-controls">
+        {!running
+          ? <button className="button button-primary" onClick={() => void startCamera()} disabled={status === "loading"}><Play size={16} fill="currentColor" />{status === "loading" ? "Setting up camera…" : "Start camera"}</button>
+          : <><button className="button button-stop" onClick={() => void stopCamera()}><Pause size={16} />Stop camera</button><button className="button button-outline" onClick={() => void switchCamera()}><RefreshCw size={15} />Switch camera</button><button className="button button-outline" onClick={togglePause}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume" : "Pause"}</button></>}
+        <span className="privacy-caption"><ShieldCheck size={14} /> Your video is never recorded</span>
+        <button className={`speech-toggle ${speech ? "on" : ""}`} onClick={() => { setSpeech(!speech); localStorage.setItem("signvoice-voice", speech ? "off" : "default"); }}><Volume2 size={15} /> Speech {speech ? "on" : "off"}</button>
+      </div>
     </section>
-    <section className="panel transcript-panel"><div className="panel-heading transcript-heading"><div><h2>Conversation text</h2><p>Recognized words appear here as you sign.</p></div><div className="transcript-tools"><button className="icon-button" title="Copy conversation" onClick={() => void copyTranscript()} disabled={!transcript.length}>{copied ? <Check size={17} /> : <Copy size={17} />}</button><button className="icon-button" title="Clear conversation" onClick={clearTranscript} disabled={!transcript.length}><Trash2 size={16} /></button></div></div>
+    <section className="panel transcript-panel"><div className="panel-heading transcript-heading"><div><h2>Conversation text</h2><p>Recognized words appear here as you sign.</p></div><div className="transcript-tools"><button className="icon-button" title="Undo last sign" onClick={undoLastSign} disabled={!transcript.length}><Undo2 size={16} /></button><button className="icon-button" title="Copy conversation" onClick={() => void copyTranscript()} disabled={!transcript.length}>{copied ? <Check size={17} /> : <Copy size={17} />}</button><button className="icon-button" title="Clear text" onClick={clearTranscript} disabled={!transcript.length}><Trash2 size={16} /></button></div></div>
       {transcript.length ? <div className="transcript-text">{transcript.join(" ")}<span className="text-cursor" /></div> : <div className="transcript-empty"><span className="transcript-empty-icon"><Mic2 size={19} /></span><span>Waiting for your first sign…</span></div>}
       <div className="transcript-footer"><span>{transcript.length} recognized {transcript.length === 1 ? "sign" : "signs"}</span>{transcript.length > 0 && <button className="speak-transcript" onClick={() => speak(transcript.join(" "))}><Volume2 size={14} /> Speak all</button>}</div>
     </section></div>
     <aside className="translator-side"><section className="panel recognition-panel"><div className="panel-heading"><div><h2>Recognition</h2><p>Current gesture interpretation</p></div><span className={`recognition-indicator ${status === "detecting" ? "working" : ""}`}><i /></span></div>
-      {word ? <><div className="current-word">{word}<span>.</span></div><div className="confidence-line"><span>Confidence</span><b>{Math.round(confidence * 100)}%</b></div><div className="confidence-track"><i style={{ width: `${confidence * 100}%` }} /></div><button className="button button-outline speak-word" onClick={() => speak(word)}><Volume2 size={16} /> Speak this word</button></> : <div className="recognition-empty"><div className="recognition-placeholder-icon"><Hand size={22} /></div><strong>Nothing just yet</strong><span>Show a supported sign to the camera. We'll show a prediction here.</span></div>}
+      {paused ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><Pause size={22} /></div><strong>Recognition paused</strong><span>Resume when you are ready to continue.</span></div>
+        : recognitionRejected ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><CircleAlert size={22} /></div><strong>Sign not recognized</strong><span>Confidence was below the threshold or the sign is not in the trained model.</span></div>
+        : word ? <><div className="current-word">{word}<span>.</span></div><div className="confidence-line"><span>Confidence</span><b>{Math.round(confidence * 100)}%</b></div><div className="confidence-track"><i style={{ width: `${confidence * 100}%` }} /></div><button className="button button-outline speak-word" onClick={() => speak(word)}><Volume2 size={16} /> Speak this word</button></> : <div className="recognition-empty"><div className="recognition-placeholder-icon"><Hand size={22} /></div><strong>Nothing just yet</strong><span>Show a trained sign to the camera. Predictions will only appear from the configured model.</span></div>}
       <div className="detection-status"><span>Hand detection</span><b className={running ? "detecting-state" : ""}><i />{running ? "Looking for hands" : "Camera off"}</b></div>
     </section>
     <section className="panel recent-words-panel"><div className="panel-heading"><div><h2>Recently seen</h2><p>This session</p></div><span className="recent-count">{recent.length}</span></div>{recent.length ? <div className="recent-word-list">{recent.map((item, index) => <div key={`${item}-${index}`}><span>{item.slice(0, 1)}</span><b>{item}</b><small>{index === 0 ? "Just now" : `${index + 1} signs ago`}</small></div>)}</div> : <div className="small-empty">Recognized words will appear here during this session.</div>}</section>

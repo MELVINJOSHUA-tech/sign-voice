@@ -18,10 +18,10 @@ def main() -> None:
         for row in csv.reader(source):
             if not row:
                 continue
-            if len(row) < 64:
-                raise SystemExit("Each CSV row must contain a label and at least 63 landmark values")
+            if len(row) < 127:
+                raise SystemExit("Each CSV row must contain a label and 126 landmark values")
             labels.append(row[0])
-            features.append([float(value) for value in row[1:64]])
+            features.append([float(value) for value in row[1:127]])
 
     if len(set(labels)) < 2:
         raise SystemExit("Record at least two different signs before training")

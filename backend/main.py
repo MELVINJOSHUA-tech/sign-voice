@@ -30,7 +30,7 @@ if MODEL_PATH.is_file():
 
 
 class PredictionRequest(BaseModel):
-    landmarks: Annotated[list[float], Field(min_length=63, max_length=63)]
+    landmarks: Annotated[list[float], Field(min_length=126, max_length=126)]
 
 
 class PredictionResponse(BaseModel):
@@ -62,7 +62,7 @@ def predict(request: PredictionRequest):
             detail="The configured classifier must implement predict_proba for confidence scoring.",
         )
 
-    features = np.asarray(request.landmarks, dtype=np.float32).reshape(1, 63)
+    features = np.asarray(request.landmarks, dtype=np.float32).reshape(1, 126)
     if not np.isfinite(features).all():
         raise HTTPException(status_code=422, detail="Landmark coordinates must be finite numbers.")
 
