@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Activity, AudioLines, BookOpen, ChevronDown, CircleHelp, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UserRound, X, Bell } from "lucide-react";
+import { Activity, AudioLines, BookOpen, ChevronDown, CircleHelp, Database, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UserRound, X, Bell } from "lucide-react";
 import { useAuth } from "../lib/auth";
 
 const links = [
   { to: "/app/dashboard", label: "Overview", icon: LayoutDashboard },
   { to: "/app/translator", label: "Live translator", icon: AudioLines },
+  { to: "/app/data-collector", label: "Dataset collector", icon: Database },
   { to: "/app/library", label: "Sign library", icon: BookOpen },
   { to: "/app/history", label: "Recognition history", icon: Activity },
   { to: "/app/analytics", label: "Analytics", icon: ShieldCheck },

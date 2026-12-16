@@ -9,6 +9,7 @@ const AuthPage = lazy(() => import("./pages/Auth").then((module) => ({ default: 
 const OnboardingPage = lazy(() => import("./pages/Auth").then((module) => ({ default: module.OnboardingPage })));
 const DashboardPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.DashboardPage })));
 const TranslatorPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.TranslatorPage })));
+const DatasetCollectorPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.DatasetCollectorPage })));
 const LibraryPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.LibraryPage })));
 const HistoryPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.HistoryPage })));
 const AnalyticsPage = lazy(() => import("./pages/Workspace").then((module) => ({ default: module.AnalyticsPage })));
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="onboarding" element={<OnboardingPage />} />
       <Route path="dashboard" element={<OnboardingGuard />} />
       <Route path="translator" element={<TranslatorPage />} />
+      <Route path="data-collector" element={<DatasetCollectorPage />} />
       <Route path="library" element={<LibraryPage />} />
       <Route path="history" element={<HistoryPage />} />
       <Route path="analytics" element={<AnalyticsPage />} />

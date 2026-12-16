@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { HandLandmarker as HandLandmarkerType } from "@mediapipe/tasks-vision";
-import { Activity, ArrowDownRight, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleAlert, Copy, Download, Filter, Hand, Mic2, Pause, Play, RefreshCw, Search, Settings2, ShieldCheck, Sparkles, Trash2, Undo2, Volume2, X } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowRight, AudioLines, BookOpen, Check, ChevronDown, CircleAlert, Copy, Download, Filter, Hand, Mic2, Pause, Play, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sparkles, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { clearRecognitions, createRecognitionSession, fetchRecognitions, fetchSigns, finishRecognitionSession, saveRecognition, type Recognition, type Sign } from "../lib/data";
@@ -201,6 +201,277 @@ export function AnalyticsPage() {
     <div className="analytics-grid"><section className="panel analytics-chart-panel"><div className="panel-heading"><div><h2>Daily recognition activity</h2><p>Saved signs, day by day</p></div><span className="chart-range">Last 7 days</span></div>{records.length === 0 && !loading ? <EmptyState icon={<Activity size={20} />} title="Your activity will take shape" description="Your chart appears after your first saved translation." /> : <><div className="large-chart">{last7.map((d, i) => <div className="large-chart-day" key={i}><span>{d.count || ""}</span><div className="large-bar-track"><i style={{ height: `${d.count ? Math.max(8, d.count / max * 100) : 0}%` }} /></div><small>{d.day}</small></div>)}</div><div className="chart-footnote"><span><i /> Recognitions saved</span><span>Uses actual database records</span></div></>}</section>
       <section className="panel top-signs-panel"><div className="panel-heading"><div><h2>Most recognized</h2><p>Your familiar signs</p></div><Sparkles size={18} className="soft-icon" /></div>{top.length ? <div className="top-sign-list">{top.map(([word, count], index) => <div className="top-sign-row" key={word}><span className="top-sign-number">0{index + 1}</span><span className="top-sign-word">{word}</span><span className="top-sign-count">{count}</span></div>)}</div> : !loading && <div className="small-empty">No saved recognitions yet.</div>}</section></div>
     <div className="privacy-note"><ShieldCheck size={17} /><span><b>Your data stays yours.</b> Only you can access your history and analytics. You can clear saved recognitions any time.</span><Link to="/app/settings">Privacy settings <ArrowRight size={14} /></Link></div>
+  </div>;
+}
+
+export function DatasetCollectorPage() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const landmarkerRef = useRef<HandLandmarkerType | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const runningRef = useRef(false);
+  const recordingRef = useRef(false);
+  const lastSampleAtRef = useRef(0);
+  const timestampRef = useRef(0);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [status, setStatus] = useState("Camera off");
+  const [error, setError] = useState("");
+  const [labels, setLabels] = useState(() => {
+    const saved = localStorage.getItem("signvoice-isl-labels");
+    if (saved) { try { const value = JSON.parse(saved); if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value as string[]; } catch { /* use defaults */ } }
+    return ["hello", "thank you", "yes", "no", "help"];
+  });
+  const [selectedLabel, setSelectedLabel] = useState(() => localStorage.getItem("signvoice-isl-selected") || "hello");
+  const [customLabel, setCustomLabel] = useState("");
+  const [targetCount, setTargetCount] = useState(100);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [rows, setRows] = useState<Array<[string, ...number[]]>>(() => {
+    const saved = localStorage.getItem("signvoice-isl-dataset");
+    if (!saved) return [];
+    try {
+      const value = JSON.parse(saved);
+      if (Array.isArray(value)) return value as Array<[string, ...number[]]>;
+    } catch { /* start with an empty dataset */ }
+    return [];
+  });
+
+  useEffect(() => { localStorage.setItem("signvoice-isl-labels", JSON.stringify(labels)); }, [labels]);
+  useEffect(() => { localStorage.setItem("signvoice-isl-selected", selectedLabel); }, [selectedLabel]);
+  useEffect(() => { localStorage.setItem("signvoice-isl-dataset", JSON.stringify(rows)); }, [rows]);
+
+  const stopCamera = useCallback(() => {
+    runningRef.current = false;
+    recordingRef.current = false;
+    setRecording(false);
+    setStatus("Camera off");
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }, []);
+
+  useEffect(() => stopCamera, [stopCamera]);
+
+  const drawLandmarks = useCallback((hands: { x: number; y: number }[][]) => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    if (!canvas || !video) return;
+    const width = video.videoWidth || video.clientWidth;
+    const height = video.videoHeight || video.clientHeight;
+    if (!width || !height) return;
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    const chains = [[0,1,2,3,4], [0,5,6,7,8], [5,9,10,11,12], [9,13,14,15,16], [13,17,18,19,20], [0,17]];
+    for (const hand of hands) {
+      ctx.lineWidth = Math.max(2, width / 280);
+      ctx.strokeStyle = "#47c2a3";
+      for (const chain of chains) {
+        ctx.beginPath();
+        chain.forEach((index, position) => {
+          const point = hand[index];
+          const x = point.x * width;
+          const y = point.y * height;
+          if (position === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      for (const point of hand) {
+        ctx.beginPath();
+        ctx.arc(point.x * width, point.y * height, Math.max(3, width / 180), 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.strokeStyle = "#1a9e80";
+        ctx.stroke();
+      }
+    }
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setError("");
+    setStatus("Requesting camera");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires HTTPS or localhost in a supported browser.");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      streamRef.current = stream;
+      if (!videoRef.current) throw new Error("Camera preview could not be initialized.");
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      if (!landmarkerRef.current) {
+        const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+        const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm");
+        const modelAssetPath = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+        try {
+          landmarkerRef.current = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath, delegate: "GPU" }, runningMode: "VIDEO", numHands: 2 });
+        } catch {
+          landmarkerRef.current = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath, delegate: "CPU" }, runningMode: "VIDEO", numHands: 2 });
+        }
+      }
+      runningRef.current = true;
+      setCameraOn(true);
+      setStatus("Detecting hand");
+      timestampRef.current = 0;
+      const processFrame = () => {
+        if (!runningRef.current || !videoRef.current || !landmarkerRef.current) { frameRef.current = null; return; }
+        frameRef.current = requestAnimationFrame(processFrame);
+        const video = videoRef.current;
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+        try {
+          timestampRef.current = Math.max(performance.now(), timestampRef.current + 1);
+          const result = landmarkerRef.current.detectForVideo(video, timestampRef.current);
+          const hands = result.landmarks ?? [];
+          drawLandmarks(hands);
+          if (!hands.length) {
+            setStatus(recordingRef.current ? "Recording · no hand detected" : "Detecting hand");
+            return;
+          }
+          setStatus(recordingRef.current ? "Recording · hand detected" : "Hand detected");
+          if (!recordingRef.current) return;
+          const now = performance.now();
+          if (now - lastSampleAtRef.current < 150) return;
+          lastSampleAtRef.current = now;
+          const left: number[] = [];
+          const right: number[] = [];
+          for (let index = 0; index < Math.min(hands.length, 2); index++) {
+            const hand = hands[index];
+            const wrist = hand[0];
+            const normalized = hand.map((point) => [point.x - wrist.x, point.y - wrist.y, point.z - wrist.z]);
+            const scale = Math.max(...normalized.map((point) => Math.abs(point[0]) + Math.abs(point[1]) + Math.abs(point[2]))) || 1;
+            const features: number[] = [];
+            normalized.forEach((point) => features.push(point[0] / scale, point[1] / scale, point[2] / scale));
+            const handedness = result.handedness[index]?.[0]?.categoryName?.toLowerCase();
+            if (handedness === "left" || (handedness !== "right" && index === 0)) left.push(...features);
+            else right.push(...features);
+          }
+          const flattened = [...left, ...right];
+          while (flattened.length < 126) flattened.push(0);
+          setRows((current) => {
+            const labelCount = current.reduce((count, row) => count + (row[0] === selectedLabel ? 1 : 0), 0);
+            if (labelCount >= targetCount) return current;
+            return [...current, [selectedLabel, ...flattened]];
+          });
+        } catch (frameError) {
+          setError(frameError instanceof Error ? frameError.message : "Hand tracking failed.");
+        }
+      };
+      frameRef.current = requestAnimationFrame(processFrame);
+    } catch (cameraError) {
+      let message = cameraError instanceof Error ? cameraError.message : "Could not start the camera.";
+      if (cameraError instanceof DOMException) {
+        if (cameraError.name === "NotAllowedError") message = "Camera permission was denied. Allow camera access in browser settings.";
+        if (cameraError.name === "NotFoundError") message = "No camera device was found.";
+        if (cameraError.name === "NotReadableError") message = "The camera is busy or unavailable.";
+      }
+      setStatus("Camera unavailable");
+      setError(message);
+    }
+  }, [drawLandmarks, labels.length, selectedLabel, targetCount]);
+
+  useEffect(() => () => {
+    runningRef.current = false;
+    recordingRef.current = false;
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    landmarkerRef.current?.close();
+  }, []);
+
+  function addLabel() {
+    const label = customLabel.trim();
+    if (!label) return;
+    if (labels.some((item) => item.toLowerCase() === label.toLowerCase())) { setSelectedLabel(labels.find((item) => item.toLowerCase() === label.toLowerCase()) ?? label); setCustomLabel(""); return; }
+    setLabels((current) => [...current, label]);
+    setSelectedLabel(label);
+    setCustomLabel("");
+  }
+
+  function toggleRecording() {
+    if (!cameraOn) { setError("Start the camera before recording samples."); return; }
+    const next = !recordingRef.current;
+    recordingRef.current = next;
+    setRecording(next);
+    lastSampleAtRef.current = 0;
+  }
+
+  const counts = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const row of rows) result.set(row[0], (result.get(row[0] ?? "") ?? 0) + 1);
+    return result;
+  }, [rows]);
+
+  const selectedCount = counts.get(selectedLabel) ?? 0;
+  const validRows = rows.filter((row) => row.length === 127 && row.slice(1).every((value) => typeof value === "number" && Number.isFinite(value)));
+  const invalidRows = rows.length - validRows.length;
+  const trainedLabelCount = [...counts.keys()].filter((label) => (counts.get(label) ?? 0) >= 2).length;
+
+  function downloadCsv() {
+    if (!validRows.length) { setError("Record at least one valid sample before exporting."); return; }
+    const csv = validRows.map((row) => [row[0], ...row.slice(1)].map((value) => typeof value === "string" ? `"${value.replace(/"/g, '""')}"` : String(value)).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `signvoice-isl-dataset-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function clearDataset() {
+    setRows([]);
+    setConfirmClear(false);
+  }
+
+  return <div className="workspace-page">
+    <PageHeading eyebrow="REAL TRAINING DATA" title="ISL dataset collector" description="Record real 21-landmark hand samples for a Random Forest sign classifier." action={<span className={`status-pill ${recording ? "status-detecting" : "status-ready"}`}><i />{status}</span>} />
+    {error && <div className="inline-alert"><CircleAlert size={17} /><span>{error}</span><button onClick={() => setError("")}><X size={15} /></button></div>}
+    <div className="translator-grid">
+      <div className="translator-main">
+        <section className="camera-panel">
+          <div className="camera-topbar"><div><span className={`camera-state-dot ${cameraOn ? "active" : ""}`} />{cameraOn ? "CAMERA PREVIEW" : "DATA COLLECTION"}</div><span>{cameraOn ? "21 landmarks · 2 hands" : "Camera off"}</span></div>
+          <div className={`camera-stage ${cameraOn ? "camera-active" : ""}`}>
+            <video ref={videoRef} className="translator-video" playsInline muted aria-label="ISL dataset camera preview" />
+            <canvas ref={canvasRef} className="landmark-canvas" />
+            {!cameraOn && <div className="camera-placeholder"><div className="camera-placeholder-art"><span className="placeholder-ring" /><Hand size={46} strokeWidth={1.2} /></div><h2>Prepare a real sign sample</h2><p>Start the camera, choose a label, then hold the gesture while recording.</p></div>}
+            {cameraOn && <div className="camera-label"><span className="pulse-dot" />{recording ? "RECORDING LIVE LANDMARKS" : "LIVE HAND TRACKING"}</div>}
+            <div className="camera-corners"><i /><i /><i /><i /></div>
+          </div>
+          <div className="camera-controls">
+            {!cameraOn
+              ? <button className="button button-primary" onClick={() => void startCamera()}><Play size={16} />Start camera</button>
+              : <><button className="button button-stop" onClick={stopCamera}><Pause size={16} />Stop camera</button><button className={recording ? "button button-stop" : "button button-primary"} onClick={toggleRecording}>{recording ? <Pause size={16} /> : <Play size={16} />}{recording ? "Stop recording" : "Start recording"}</button></>}
+            <span className="privacy-caption"><ShieldCheck size={14} /> Raw video stays in this browser</span>
+          </div>
+        </section>
+      </div>
+      <aside className="translator-side">
+        <section className="panel recognition-panel">
+          <div className="panel-heading"><div><h2>Sign label</h2><p>Select or add an ISL class</p></div></div>
+          <div className="settings-form">
+            <label>Existing sign<select value={selectedLabel} onChange={(e) => setSelectedLabel(e.target.value)}>{labels.map((label) => <option key={label} value={label}>{label}</option>)}</select></label>
+            <label>Samples per sign<input type="number" min="10" max="1000" value={targetCount} onChange={(e) => setTargetCount(Math.max(10, Math.min(1000, Number(e.target.value) || 10)))} /></label>
+            <label>Add a new sign<div style={{ display: "flex", gap: 8 }}><input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addLabel(); }} placeholder="e.g. please" /><button className="button button-outline" type="button" onClick={addLabel}><Plus size={15} />Add</button></div></label>
+          </div>
+        </section>
+        <section className="panel recent-words-panel">
+          <div className="panel-heading"><div><h2>Collection progress</h2><p>Real captured samples</p></div><span className="recent-count">{selectedCount}</span></div>
+          <div className="confidence-line"><span>{selectedLabel}</span><b>{selectedCount} / {targetCount}</b></div>
+          <div className="confidence-track"><i style={{ width: `${Math.min(100, selectedCount / Math.max(1, targetCount) * 100)}%` }} /></div>
+          {labels.map((label) => <div className="frequent-row" key={label}><strong>{label}</strong><span>{counts.get(label) ?? 0} samples</span></div>)}
+        </section>
+        <section className="panel recognition-panel">
+          <div className="panel-heading"><div><h2>Dataset validation</h2><p>CSV readiness</p></div></div>
+          <div className="detection-status"><span>Total samples</span><b>{rows.length}</b></div>
+          <div className="detection-status"><span>Valid rows</span><b>{validRows.length}</b></div>
+          <div className="detection-status"><span>Invalid rows</span><b>{invalidRows}</b></div>
+          <div className="detection-status"><span>Classes with 2+ samples</span><b>{trainedLabelCount}</b></div>
+          <button className="button button-primary" style={{ width: "100%", marginTop: 12 }} onClick={downloadCsv} disabled={!validRows.length}><Download size={15} />Export CSV</button>
+          {confirmClear ? <div className="modal-actions" style={{ marginTop: 8 }}><button className="button button-outline" onClick={() => setConfirmClear(false)}>Cancel</button><button className="button button-danger-fill" onClick={clearDataset}>Clear dataset</button></div> : <button className="button button-outline button-danger" style={{ width: "100%", marginTop: 8 }} onClick={() => setConfirmClear(true)} disabled={!rows.length}><Trash2 size={15} />Clear dataset</button>}
+        </section>
+      </aside>
+    </div>
   </div>;
 }
 
