@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, HeartHandshake, Menu, Mic2, MoveRight, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 function Brand() {
   return <Link to="/" className="brand"><span className="brand-mark"><AudioLines size={19} /></span><span>SIGN<span className="brand-light">VOICE</span></span></Link>;
@@ -20,7 +20,25 @@ function PublicNav() {
 }
 
 function HandIllustration() {
-  return <div className="hero-visual">
+  const visualRef = useRef<HTMLDivElement>(null);
+  function moveCharacter(event: React.PointerEvent<HTMLDivElement>) {
+    const visual = visualRef.current;
+    if (!visual) return;
+    const bounds = visual.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+    const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+    visual.style.setProperty("--hero-x", x.toFixed(3));
+    visual.style.setProperty("--hero-y", y.toFixed(3));
+    visual.style.setProperty("--hero-x-px", `${(x * 5).toFixed(1)}px`);
+    visual.style.setProperty("--hero-y-px", `${(y * 3).toFixed(1)}px`);
+  }
+  function resetCharacter() {
+    visualRef.current?.style.setProperty("--hero-x", "0");
+    visualRef.current?.style.setProperty("--hero-y", "0");
+    visualRef.current?.style.setProperty("--hero-x-px", "0px");
+    visualRef.current?.style.setProperty("--hero-y-px", "0px");
+  }
+  return <div ref={visualRef} className="hero-visual" onPointerMove={moveCharacter} onPointerLeave={resetCharacter}>
     <div className="hero-glow" />
     <div className="hero-orbit"><span /><span /><span /></div>
     <div className="hero-depth-shadow" />
