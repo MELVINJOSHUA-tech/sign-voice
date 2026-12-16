@@ -23,8 +23,10 @@ function HandIllustration() {
   return <div className="hero-visual">
     <div className="hero-glow" />
     <div className="hero-orbit"><span /><span /><span /></div>
+    <div className="hero-depth-shadow" />
     <div className="person-illustration">
-      <div className="person-hair" /><div className="person-head"><div className="person-face"><i /><i /><b /></div></div>
+      <div className="person-hair"><i /><b /></div>
+      <div className="person-head"><div className="person-face"><i /><i /><b /><span /></div></div>
       <div className="person-neck" /><div className="person-body"><span className="shirt-seam" /><span className="shirt-curve" /></div>
       <div className="person-arm"><div className="gesture-hand"><i /><i /><i /><i /><b /></div></div>
       <span className="person-earring" />
@@ -32,8 +34,11 @@ function HandIllustration() {
     <div className="recognition-card">
       <div className="recognition-card-top"><span><span className="mini-wave"><AudioLines size={14} /></span> SIGN VOICE <small>PREVIEW</small></span><i className="signal-dots"><b /><b /><b /></i></div>
       <p className="recognition-label">EXAMPLE RECOGNIZED SIGN</p><div className="recognition-word">Hello<span className="recognition-period">.</span></div>
-      <div className="recognition-card-bottom"><span className="check-mark"><Check size={12} /></span> Example · a friendly wave</div>
+      <div className="recognition-card-bottom"><span className="check-mark"><Check size={12} /></span><span><b>Sign recognized</b><small>Example · a friendly wave</small></span></div>
+      <div className="recognition-speech"><span>Text to speech</span><div className="speech-bars"><i /><i /><i /><i /><i /><i /><i /></div></div>
     </div>
+    <div className="hero-recognition-chip"><span><Check size={10} /></span> Sign detected</div>
+    <div className="hero-speech-chip"><Mic2 size={11} /><span>Speech</span><i /><i /><i /></div>
     <div className="floating-note note-top"><span>✦</span> Conversation, reimagined</div>
     <div className="floating-note note-bottom"><span className="audio-bars"><i /><i /><i /><i /><i /></span><span>Turning gestures<br />into connection</span></div>
     <span className="hero-star star-a">✳</span><span className="hero-star star-b">·</span><span className="hero-star star-c">✦</span>
