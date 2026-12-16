@@ -275,7 +275,7 @@ export function TranslatorPage() {
   const frameCountRef = useRef(0);
   const lastFrameStatusAtRef = useRef(0);
   const [running, setRunning] = useState(false);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "detecting" | "unavailable" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "detecting" | "recognizing" | "recognized" | "no-hand" | "no-sign" | "unavailable" | "error">("idle");
   const [error, setError] = useState("");
   const [word, setWord] = useState("");
   const [confidence, setConfidence] = useState(0);
@@ -326,6 +326,7 @@ export function TranslatorPage() {
     if (now - lastPredictionAtRef.current < 500) return;
     lastPredictionAtRef.current = now;
     predictionInFlightRef.current = true;
+    setStatus("recognizing");
     try {
       if (!apiUrl) throw new Error("Sign recognition is not configured for this site. Deploy the recognition API and set VITE_RECOGNITION_API_URL.");
       let response: Response;
@@ -347,14 +348,14 @@ export function TranslatorPage() {
         lastSavedRef.current = "";
         setWord(""); setConfidence(Number.isFinite(result.confidence) ? result.confidence : 0);
         setRecognitionRejected(true);
-        setStatus("ready");
+        setStatus("no-sign");
         return;
       }
       setRecognitionRejected(false);
       if (stableRef.current.word === result.word) stableRef.current.count++;
       else stableRef.current = { word: result.word, count: 1 };
       if (stableRef.current.count < 3) return;
-      setWord(result.word); setConfidence(result.confidence); setStatus("detecting");
+      setWord(result.word); setConfidence(result.confidence); setStatus("recognized");
       if (lastSavedRef.current !== result.word) {
         lastSavedRef.current = result.word;
         setTranscript((current) => [...current, result.word]);
@@ -366,8 +367,8 @@ export function TranslatorPage() {
         }
       }
     } catch (e) {
-      setStatus("unavailable"); setError(getErrorMessage(e));
-      runningRef.current = false;
+      setStatus("unavailable");
+      setError(getErrorMessage(e));
     }
     finally { predictionInFlightRef.current = false; }
   }, [speak, user]);
@@ -466,18 +467,32 @@ export function TranslatorPage() {
           }
           if (hands.length && runningRef.current) {
             const flattened: number[] = [];
-            for (const hand of hands.slice(0, 2)) {
+            const left: number[] = [];
+            const right: number[] = [];
+            for (let handIndex = 0; handIndex < Math.min(hands.length, 2); handIndex++) {
+              const hand = hands[handIndex];
               const wrist = hand[0];
               const points = hand.map((point) => [point.x - wrist.x, point.y - wrist.y, point.z - wrist.z]);
               const scale = Math.max(...points.map((point) => Math.abs(point[0]) + Math.abs(point[1]) + Math.abs(point[2]))) || 1;
-              points.forEach((point) => flattened.push(point[0] / scale, point[1] / scale, point[2] / scale));
+              const normalized: number[] = [];
+              points.forEach((point) => normalized.push(point[0] / scale, point[1] / scale, point[2] / scale));
+              const label = result.handedness[handIndex]?.[0]?.categoryName?.toLowerCase();
+              if (label === "left") left.push(...normalized);
+              else if (label === "right") right.push(...normalized);
+              else if (handIndex === 0) left.push(...normalized);
+              else right.push(...normalized);
             }
+            flattened.push(...left, ...right);
             while (flattened.length < 126) flattened.push(0);
+            if (runningRef.current && !pausedRef.current) setStatus("detecting");
             if (!pausedRef.current) void predict(flattened);
           } else {
             stableRef.current = { word: "", count: 0 };
             lastSavedRef.current = "";
-            if (runningRef.current && status !== "unavailable") setStatus("ready");
+            setWord("");
+            setConfidence(0);
+            setRecognitionRejected(false);
+            if (runningRef.current) setStatus("no-hand");
           }
         } catch (e) {
           drawLandmarks([]);
@@ -537,7 +552,17 @@ export function TranslatorPage() {
   }
   function clearTranscript() { setTranscript([]); setWord(""); setConfidence(0); setRecognitionRejected(false); lastSavedRef.current = ""; }
 
-  return <div className="workspace-page translator-page"><PageHeading eyebrow="YOUR WORDS, IN REAL TIME" title="Live translator" description="Find a comfortable spot, place your hands in view, and let the conversation begin." action={<span className={`status-pill status-${status}`}><i />{status === "detecting" ? "Recognizing signs" : status === "loading" ? "Setting up…" : status === "ready" ? "Camera is on" : status === "unavailable" ? "Recognition unavailable" : "Camera is off"}</span>} />
+  const statusLabel = status === "detecting" ? "Detecting Hand"
+    : status === "recognizing" ? "Recognizing Sign"
+    : status === "recognized" ? "Sign Recognized"
+    : status === "no-hand" ? "No Sign Detected"
+    : status === "no-sign" ? "Sign Not Recognized"
+    : status === "loading" ? "Setting up…"
+    : status === "unavailable" ? "Recognition unavailable"
+    : status === "ready" ? "Camera is on"
+    : "Camera is off";
+
+  return <div className="workspace-page translator-page"><PageHeading eyebrow="YOUR WORDS, IN REAL TIME" title="Live translator" description="Find a comfortable spot, place your hands in view, and let the conversation begin." action={<span className={`status-pill status-${status}`}><i />{statusLabel}</span>} />
     {!isSupabaseConfigured && <AlertMessage>Connect Supabase before starting a saved translation session. {configurationLink()}</AlertMessage>}
     {error && <div className="inline-alert"><CircleAlert size={17} /><span>{error}</span><button onClick={() => setError("")}><X size={15} /></button></div>}
     <div className="translator-grid"><div className="translator-main"><section className="camera-panel">
@@ -561,8 +586,10 @@ export function TranslatorPage() {
       {transcript.length ? <div className="transcript-text">{transcript.join(" ")}<span className="text-cursor" /></div> : <div className="transcript-empty"><span className="transcript-empty-icon"><Mic2 size={19} /></span><span>Waiting for your first sign…</span></div>}
       <div className="transcript-footer"><span>{transcript.length} recognized {transcript.length === 1 ? "sign" : "signs"}</span>{transcript.length > 0 && <button className="speak-transcript" onClick={() => speak(transcript.join(" "))}><Volume2 size={14} /> Speak all</button>}</div>
     </section></div>
-    <aside className="translator-side"><section className="panel recognition-panel"><div className="panel-heading"><div><h2>Recognition</h2><p>Current gesture interpretation</p></div><span className={`recognition-indicator ${status === "detecting" ? "working" : ""}`}><i /></span></div>
+    <aside className="translator-side"><section className="panel recognition-panel"><div className="panel-heading"><div><h2>Recognition</h2><p>Current gesture interpretation</p></div><span className={`recognition-indicator ${status === "detecting" || status === "recognizing" || status === "recognized" ? "working" : ""}`}><i /></span></div>
       {paused ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><Pause size={22} /></div><strong>Recognition paused</strong><span>Resume when you are ready to continue.</span></div>
+        : status === "no-hand" ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><Hand size={22} /></div><strong>No Sign Detected</strong><span>Place one or both hands clearly in the camera frame.</span></div>
+        : status === "recognizing" ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><Activity size={22} /></div><strong>Recognizing Sign</strong><span>Analyzing consecutive video frames with the trained model.</span></div>
         : recognitionRejected ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><CircleAlert size={22} /></div><strong>Sign not recognized</strong><span>Confidence was below the threshold or the sign is not in the trained model.</span></div>
         : word ? <><div className="current-word">{word}<span>.</span></div><div className="confidence-line"><span>Confidence</span><b>{Math.round(confidence * 100)}%</b></div><div className="confidence-track"><i style={{ width: `${confidence * 100}%` }} /></div><button className="button button-outline speak-word" onClick={() => speak(word)}><Volume2 size={16} /> Speak this word</button></> : <div className="recognition-empty"><div className="recognition-placeholder-icon"><Hand size={22} /></div><strong>Nothing just yet</strong><span>Show a trained sign to the camera. Predictions will only appear from the configured model.</span></div>}
       <div className="detection-status"><span>Frame processing</span><b className={running ? "detecting-state" : ""}><i />{running ? trackingStatus : trackingStatus === "Camera stopped" ? "Camera off" : "Camera off"}</b></div>
