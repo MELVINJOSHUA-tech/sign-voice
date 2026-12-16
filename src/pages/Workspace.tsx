@@ -270,6 +270,10 @@ export function TranslatorPage() {
   const pausedRef = useRef(false);
   const predictionInFlightRef = useRef(false);
   const lastPredictionAtRef = useRef(0);
+  const frameRequestRef = useRef<number | null>(null);
+  const lastTimestampRef = useRef(0);
+  const frameCountRef = useRef(0);
+  const lastFrameStatusAtRef = useRef(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "detecting" | "unavailable" | "error">("idle");
   const [error, setError] = useState("");
@@ -282,11 +286,17 @@ export function TranslatorPage() {
   const [speech, setSpeech] = useState(localStorage.getItem("signvoice-voice") !== "off");
   const [paused, setPaused] = useState(false);
   const [recognitionRejected, setRecognitionRejected] = useState(false);
+  const [trackingStatus, setTrackingStatus] = useState("Waiting for camera");
   const [cameraFacing, setCameraFacing] = useState<"user" | "environment">(localStorage.getItem("signvoice-facing") === "environment" ? "environment" : "user");
 
   const stopCamera = useCallback(async () => {
     runningRef.current = false; setRunning(false);
     pausedRef.current = false; setPaused(false);
+    if (frameRequestRef.current !== null) {
+      cancelAnimationFrame(frameRequestRef.current);
+      frameRequestRef.current = null;
+    }
+    setTrackingStatus("Camera stopped");
     if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -365,7 +375,13 @@ export function TranslatorPage() {
   const drawLandmarks = useCallback((points: { x: number; y: number }[][]) => {
     const canvas = canvasRef.current; const video = videoRef.current;
     if (!canvas || !video) return;
-    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    const width = video.videoWidth || video.clientWidth;
+    const height = video.videoHeight || video.clientHeight;
+    if (!width || !height) return;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const fingers = [[0,1,2,3,4], [0,5,6,7,8], [5,9,10,11,12], [9,13,14,15,16], [13,17,18,19,20], [0,17]];
@@ -384,6 +400,10 @@ export function TranslatorPage() {
     setError(""); setStatus("loading");
     let startupStage = "translator setup";
     try {
+      if (frameRequestRef.current !== null) {
+        cancelAnimationFrame(frameRequestRef.current);
+        frameRequestRef.current = null;
+      }
       if (!supabase || !user) throw new Error("Sign in with a connected Supabase project to save recognition sessions.");
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires HTTPS or localhost in a supported browser.");
       const facingMode = forcedFacing ?? cameraFacing;
@@ -393,6 +413,13 @@ export function TranslatorPage() {
       startupStage = "camera preview";
       if (!videoRef.current) throw new Error("Camera preview could not be initialized.");
       videoRef.current.srcObject = stream; await videoRef.current.play();
+      if (videoRef.current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        await new Promise<void>((resolve, reject) => {
+          const video = videoRef.current;
+          if (!video) { reject(new Error("Camera preview could not be initialized.")); return; }
+          video.addEventListener("loadeddata", () => resolve(), { once: true });
+        });
+      }
       startupStage = "hand tracking setup";
       if (!landmarkerRef.current) {
         const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
@@ -412,12 +439,31 @@ export function TranslatorPage() {
       startupStage = "recognition session creation";
       sessionRef.current = await createRecognitionSession(user.id);
       runningRef.current = true; setRunning(true); setStatus("ready");
-      const process = async () => {
-        if (!runningRef.current || !videoRef.current || !landmarkerRef.current) return;
+      lastTimestampRef.current = 0;
+      frameCountRef.current = 0;
+      setTrackingStatus("Processing frames");
+      const processFrame = () => {
+        if (!runningRef.current || !videoRef.current || !landmarkerRef.current) {
+          frameRequestRef.current = null;
+          return;
+        }
+        const video = videoRef.current;
+        frameRequestRef.current = requestAnimationFrame(processFrame);
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
         try {
-          const result = landmarkerRef.current.detectForVideo(videoRef.current, performance.now());
+          const timestamp = Math.max(performance.now(), lastTimestampRef.current + 1);
+          lastTimestampRef.current = timestamp;
+          const result = landmarkerRef.current.detectForVideo(video, timestamp);
           const hands = result.landmarks ?? [];
           drawLandmarks(hands);
+          frameCountRef.current++;
+          const now = performance.now();
+          if (now - lastFrameStatusAtRef.current > 500) {
+            lastFrameStatusAtRef.current = now;
+            setTrackingStatus(hands.length
+              ? `${hands.length} ${hands.length === 1 ? "hand" : "hands"} tracked · ${frameCountRef.current} frames`
+              : `Scanning for hands · ${frameCountRef.current} frames`);
+          }
           if (hands.length && runningRef.current) {
             const flattened: number[] = [];
             for (const hand of hands.slice(0, 2)) {
@@ -427,16 +473,18 @@ export function TranslatorPage() {
               points.forEach((point) => flattened.push(point[0] / scale, point[1] / scale, point[2] / scale));
             }
             while (flattened.length < 126) flattened.push(0);
-            await predict(flattened);
+            if (!pausedRef.current) void predict(flattened);
           } else {
             stableRef.current = { word: "", count: 0 };
             lastSavedRef.current = "";
             if (runningRef.current && status !== "unavailable") setStatus("ready");
           }
-        } catch (e) { setError(e instanceof Error ? e.message : "Hand detection failed."); }
-        if (runningRef.current) window.setTimeout(() => { void process(); }, 170);
+        } catch (e) {
+          drawLandmarks([]);
+          setError(e instanceof Error ? e.message : "Hand detection failed.");
+        }
       };
-      void process();
+      frameRequestRef.current = requestAnimationFrame(processFrame);
     } catch (e) {
       streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null;
       let message = getErrorMessage(e);
@@ -466,6 +514,7 @@ export function TranslatorPage() {
     setPaused(next);
     stableRef.current = { word: "", count: 0 };
     setRecognitionRejected(false);
+    setTrackingStatus(next ? "Recognition paused · Tracking active" : "Processing frames");
     setStatus(next ? "ready" : "ready");
   }
 
@@ -475,6 +524,8 @@ export function TranslatorPage() {
 
   useEffect(() => () => {
     runningRef.current = false;
+    if (frameRequestRef.current !== null) cancelAnimationFrame(frameRequestRef.current);
+    frameRequestRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     landmarkerRef.current?.close();
     window.speechSynthesis?.cancel();
@@ -514,7 +565,7 @@ export function TranslatorPage() {
       {paused ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><Pause size={22} /></div><strong>Recognition paused</strong><span>Resume when you are ready to continue.</span></div>
         : recognitionRejected ? <div className="recognition-empty"><div className="recognition-placeholder-icon"><CircleAlert size={22} /></div><strong>Sign not recognized</strong><span>Confidence was below the threshold or the sign is not in the trained model.</span></div>
         : word ? <><div className="current-word">{word}<span>.</span></div><div className="confidence-line"><span>Confidence</span><b>{Math.round(confidence * 100)}%</b></div><div className="confidence-track"><i style={{ width: `${confidence * 100}%` }} /></div><button className="button button-outline speak-word" onClick={() => speak(word)}><Volume2 size={16} /> Speak this word</button></> : <div className="recognition-empty"><div className="recognition-placeholder-icon"><Hand size={22} /></div><strong>Nothing just yet</strong><span>Show a trained sign to the camera. Predictions will only appear from the configured model.</span></div>}
-      <div className="detection-status"><span>Hand detection</span><b className={running ? "detecting-state" : ""}><i />{running ? "Looking for hands" : "Camera off"}</b></div>
+      <div className="detection-status"><span>Frame processing</span><b className={running ? "detecting-state" : ""}><i />{running ? trackingStatus : trackingStatus === "Camera stopped" ? "Camera off" : "Camera off"}</b></div>
     </section>
     <section className="panel recent-words-panel"><div className="panel-heading"><div><h2>Recently seen</h2><p>This session</p></div><span className="recent-count">{recent.length}</span></div>{recent.length ? <div className="recent-word-list">{recent.map((item, index) => <div key={`${item}-${index}`}><span>{item.slice(0, 1)}</span><b>{item}</b><small>{index === 0 ? "Just now" : `${index + 1} signs ago`}</small></div>)}</div> : <div className="small-empty">Recognized words will appear here during this session.</div>}</section>
     <div className="translator-help"><ShieldCheck size={16} /><span><b>Privacy note</b><br />Video stays in your browser. Only hand landmarks go to your configured model.</span></div>
