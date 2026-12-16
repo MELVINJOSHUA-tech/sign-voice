@@ -606,3 +606,118 @@ h1, h2, h3 { font-family: Manrope, sans-serif; letter-spacing: -.04em; }
 @keyframes premiumWelcome { 0%,18%,100% { transform: translate(0,2px) rotate(-7deg); } 38%,68% { transform: translate(-2px,-4px) rotate(7deg); } 78% { transform: translate(0,0) rotate(-2deg); } }
 @keyframes premiumCard { 0%,100% { transform: perspective(800px) rotateY(-4deg) translateY(0); } 50% { transform: perspective(800px) rotateY(-1deg) translateY(-9px); } }
 @keyframes premiumOrbitDot { 0%,100% { transform: translate(0,0) scale(.8); } 50% { transform: translate(7px,-5px) scale(1.15); } }
+
+.hero-gesture-trace {
+  position: absolute;
+  z-index: 5;
+  inset: 20px 0 0;
+  width: 100%;
+  height: calc(100% - 20px);
+  overflow: visible;
+  pointer-events: none;
+}
+.hero-gesture-trace path {
+  fill: none;
+  stroke: rgba(57, 147, 116, .42);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 4 8;
+  animation: traceFlow 1.1s linear infinite;
+}
+.hero-gesture-trace circle { fill: #58a889; }
+.hero-gesture-trace .trace-origin,
+.hero-gesture-trace .trace-destination {
+  fill: #fff;
+  stroke: #56a889;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tracePulse 1.8s ease-out infinite;
+}
+.hero-gesture-trace .trace-destination { animation-delay: .9s; }
+.hero-gesture-trace .trace-traveler {
+  fill: #fff;
+  stroke: #368b6d;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 5px rgba(49, 142, 108, .7));
+}
+.hero-flow-card {
+  position: absolute;
+  z-index: 6;
+  top: 208px;
+  left: -3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid rgba(222, 237, 228, .95);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 12px 30px rgba(36, 78, 64, .13), inset 0 1px rgba(255,255,255,.95);
+  backdrop-filter: blur(14px);
+  animation: flowCardFloat 5.2s ease-in-out infinite;
+}
+.flow-card-icon {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #438d70;
+  background: #e8f4ec;
+  box-shadow: inset 0 0 0 1px rgba(75, 153, 117, .08);
+}
+.flow-card-copy { display: grid; gap: 3px; }
+.flow-card-copy b { color: #4a6c5e; font-size: 8px; font-weight: 700; }
+.flow-card-copy small { color: #91a39a; font-size: 7px; }
+.flow-card-arrow { margin-left: 4px; color: #72a98d; animation: flowArrow 1.4s ease-in-out infinite; }
+
+@keyframes premiumArm {
+  0%, 12%, 100% { transform: translate(0, 0) rotate(-29deg); }
+  27% { transform: translate(-5px, -15px) rotate(-13deg); }
+  42% { transform: translate(2px, -6px) rotate(-28deg); }
+  58% { transform: translate(-5px, -15px) rotate(-13deg); }
+  74% { transform: translate(0, -2px) rotate(-24deg); }
+}
+@keyframes premiumWelcome {
+  0%, 12%, 100% { transform: translate(0, 2px) rotate(-9deg); }
+  27% { transform: translate(-1px, -4px) rotate(12deg); }
+  42% { transform: translate(1px, 1px) rotate(-12deg); }
+  58% { transform: translate(-1px, -4px) rotate(12deg); }
+  74% { transform: translate(0, 0) rotate(-5deg); }
+}
+@keyframes premiumHead {
+  0%, 18%, 100% { transform: translate(0, 0) rotate(-5deg); }
+  38% { transform: translate(4px, -3px) rotate(5deg); }
+  60% { transform: translate(2px, -1px) rotate(-1deg); }
+  78% { transform: translate(0, 0) rotate(-4deg); }
+}
+@keyframes premiumCard {
+  0%, 100% { transform: perspective(800px) rotateY(-5deg) rotateX(1deg) translateY(0); }
+  50% { transform: perspective(800px) rotateY(1deg) rotateX(-1deg) translateY(-14px); }
+}
+@keyframes premiumOrbitDot {
+  0%, 100% { transform: translate(0, 0) scale(.75); }
+  50% { transform: translate(15px, -11px) scale(1.3); }
+}
+@keyframes traceFlow { to { stroke-dashoffset: -24; } }
+@keyframes tracePulse {
+  0%, 100% { transform: scale(.75); opacity: .8; }
+  50% { transform: scale(1.45); opacity: .45; }
+}
+@keyframes flowCardFloat {
+  0%, 100% { transform: perspective(600px) rotateY(5deg) translate3d(0, 0, 0); }
+  50% { transform: perspective(600px) rotateY(-2deg) translate3d(0, -11px, 8px); }
+}
+@keyframes flowArrow {
+  0%, 100% { transform: translateX(0); opacity: .7; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@media (max-width: 570px) {
+  .hero-flow-card { top: 170px; left: -12px; transform-origin: left center; }
+  .hero-gesture-trace { opacity: .72; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-gesture-trace { display: none; }
+}

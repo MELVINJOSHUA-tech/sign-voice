@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, HeartHandshake, Menu, Mic2, MoveRight, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
+import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, Hand, HeartHandshake, Menu, Mic2, MoveRight, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 function Brand() {
@@ -42,6 +42,19 @@ function HandIllustration() {
     <div className="hero-glow" />
     <div className="hero-orbit"><span /><span /><span /></div>
     <div className="hero-depth-shadow" />
+    <svg className="hero-gesture-trace" viewBox="0 0 500 430" aria-hidden="true">
+      <path d="M310 150 C 350 184, 333 242, 370 292" />
+      <circle className="trace-origin" cx="310" cy="150" r="5" />
+      <circle className="trace-destination" cx="370" cy="292" r="5" />
+      <circle className="trace-traveler" r="4">
+        <animateMotion dur="4.8s" repeatCount="indefinite" path="M310 150 C 350 184, 333 242, 370 292" />
+      </circle>
+    </svg>
+    <div className="hero-flow-card" aria-hidden="true">
+      <span className="flow-card-icon"><Hand size={17} /></span>
+      <span className="flow-card-copy"><b>Gesture captured</b><small>Example · hello</small></span>
+      <MoveRight className="flow-card-arrow" size={14} />
+    </div>
     <div className="person-illustration">
       <div className="person-hair"><i /><b /></div>
       <div className="person-head"><div className="person-face"><i /><i /><b /><span /></div></div>
