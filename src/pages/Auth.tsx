@@ -105,7 +105,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     else setSuccess("A fresh confirmation email is on its way. Use the newest link.");
   }
 
-  return <div className="auth-page">
+  return <main className="auth-page">
     <div className="auth-visual">
       <Link to="/" className="brand"><span className="brand-mark"><AudioLines size={19} /></span><span>SIGN<span className="brand-light">VOICE</span></span></Link>
       <div className="auth-art">
@@ -141,7 +141,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         <p className="auth-switch">{isLogin ? <>New to Sign Voice? <Link to="/register">Create an account</Link></> : isRegister ? <>Already have an account? <Link to="/login">Sign in</Link></> : isReset ? <>Reset link expired? <Link to="/forgot-password">Request another</Link></> : <>Remembered it? <Link to="/login">Back to sign in</Link></>}</p>
       </div>
     </div>
-  </div>;
+  </main>;
 }
 
 export function OnboardingPage() {
@@ -160,7 +160,7 @@ export function OnboardingPage() {
     localStorage.setItem("signvoice-voice", voice);
     navigate("/app/dashboard");
   }
-  return <div className="onboarding-screen">
+  return <main className="onboarding-screen">
     <div className="onboarding-card">
       <Link to="/" className="brand"><span className="brand-mark"><AudioLines size={18} /></span><span>SIGN<span className="brand-light">VOICE</span></span></Link>
       <div className="onboarding-progress">{steps.map((_, i) => <span className={i <= step ? "current" : ""} key={i} />)}</div>
@@ -171,5 +171,5 @@ export function OnboardingPage() {
       <div className="onboarding-actions"><button className="button button-primary" onClick={() => step === steps.length - 1 ? finish() : setStep(step + 1)}>{step === steps.length - 1 ? "Finish setup" : "Continue"} <span>→</span></button><button className="text-button" onClick={finish}>Skip for now</button></div>
       <p className="onboarding-privacy">Your privacy comes first. <ShieldCheck size={14} /></p>
     </div>
-  </div>;
+  </main>;
 }
