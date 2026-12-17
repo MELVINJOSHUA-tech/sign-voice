@@ -115,6 +115,7 @@ export function HomePage() {
     }
 
     root.classList.add("motion-reveal-ready");
+    let revealFrame = 0;
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -123,10 +124,30 @@ export function HomePage() {
         }
       });
     }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    const revealVisibleElements = () => {
+      if (revealFrame) return;
+      revealFrame = window.requestAnimationFrame(() => {
+        revealFrame = 0;
+        elements.forEach((element) => {
+          if (element.classList.contains("is-visible")) return;
+          const bounds = element.getBoundingClientRect();
+          if (bounds.bottom > 0 && bounds.top < window.innerHeight && bounds.right > 0 && bounds.left < window.innerWidth) {
+            element.classList.add("is-visible");
+            observer.unobserve(element);
+          }
+        });
+      });
+    };
 
     elements.forEach((element) => observer.observe(element));
+    window.addEventListener("scroll", revealVisibleElements, { passive: true });
+    window.addEventListener("resize", revealVisibleElements);
+    revealVisibleElements();
     return () => {
       observer.disconnect();
+      window.removeEventListener("scroll", revealVisibleElements);
+      window.removeEventListener("resize", revealVisibleElements);
+      if (revealFrame) window.cancelAnimationFrame(revealFrame);
       root.classList.remove("motion-reveal-ready");
     };
   }, []);
@@ -175,7 +196,7 @@ export function HomePage() {
         <article className="feature-card" data-reveal onPointerMove={tiltFeatureCard} onPointerLeave={resetFeatureCard}><span className="feature-icon feature-icon-peach"><ActivityIcon /></span><h3>See your progress</h3><p>Review your own history and usage insights. Your activity stays yours.</p><div className="mini-chart"><i style={{ height: "28%" }} /><i style={{ height: "45%" }} /><i style={{ height: "36%" }} /><i style={{ height: "69%" }} /><i style={{ height: "53%" }} /><i style={{ height: "90%" }} /><i style={{ height: "62%" }} /><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></article></div>
     </section>
 
-    <section className="preview-section"><div className="preview-inner"><div className="preview-copy" data-reveal><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className={`preview-ui ${previewPlaying ? "preview-playing" : ""}`} data-reveal><div className="preview-top"><span><i /> Translator preview</span><button className="preview-demo-toggle" type="button" aria-pressed={previewPlaying} onClick={() => setPreviewPlaying(!previewPlaying)}>{previewPlaying ? <Pause size={13} /> : <Play size={13} />} {previewPlaying ? "Pause example" : "Play example"}</button></div><div className="preview-cam"><div className="preview-person"><span className="preview-face" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">{previewPlaying ? "Example only · camera stays off" : "Camera turns on only when you choose"}</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result" aria-live="polite"><div><span>EXAMPLE PHRASE</span><strong>{previewPlaying ? "Hello." : "Ready to begin"}</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => navigate("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
+    <section className="preview-section"><div className="preview-inner"><div className="preview-copy" data-reveal><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className={`preview-ui ${previewPlaying ? "preview-playing" : ""}`} data-reveal><div className="preview-top"><span><i /> Translator preview</span><button className="preview-demo-toggle" type="button" aria-pressed={previewPlaying} onClick={() => setPreviewPlaying(!previewPlaying)}>{previewPlaying ? <Pause size={13} /> : <Play size={13} />} {previewPlaying ? "Pause example" : "Play example"}</button></div><div className="preview-cam"><div className="preview-person" aria-hidden="true"><span className="preview-face" /><span className="preview-hair" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">{previewPlaying ? "Example only · camera stays off" : "Camera turns on only when you choose"}</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result" aria-live="polite"><div><span>EXAMPLE PHRASE</span><strong>{previewPlaying ? "Hello." : "Ready to begin"}</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => navigate("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
 
     <section className="impact-section"><div className="impact-art" data-reveal><div className="impact-circle"><svg className="impact-people" viewBox="0 0 320 280" role="img" aria-label="Two people smiling together">
       <g className="impact-character impact-character-a">
