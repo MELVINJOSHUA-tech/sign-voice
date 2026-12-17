@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, Hand, HeartHandshake, Menu, Mic2, MoveRight, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
+import { ArrowDown, ArrowRight, AudioLines, Check, ChevronDown, Hand, HeartHandshake, Menu, Mic2, MoveRight, Pause, Play, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 function Brand() {
@@ -97,9 +97,11 @@ const faqs = [
 
 export function HomePage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
   const navigate = useNavigate();
   return <div className="public-page">
     <PublicNav />
+    <main className="public-main">
     <section className="hero-section" id="home"><div className="hero-inner">
       <div className="hero-copy"><div className="hero-kicker"><span className="kicker-icon"><Waves size={14} /></span> COMMUNICATION, WITHOUT BARRIERS</div>
         <h1>Your hands<br />have a <em>voice.</em></h1>
@@ -126,15 +128,37 @@ export function HomePage() {
         <article className="feature-card"><span className="feature-icon feature-icon-peach"><ActivityIcon /></span><h3>See your progress</h3><p>Review your own history and usage insights. Your activity stays yours.</p><div className="mini-chart"><i style={{ height: "28%" }} /><i style={{ height: "45%" }} /><i style={{ height: "36%" }} /><i style={{ height: "69%" }} /><i style={{ height: "53%" }} /><i style={{ height: "90%" }} /><i style={{ height: "62%" }} /><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></article></div>
     </section>
 
-    <section className="preview-section"><div className="preview-inner"><div className="preview-copy"><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className="preview-ui"><div className="preview-top"><span><i /> Translator preview</span><span>Ready when you are</span></div><div className="preview-cam"><div className="preview-person"><span className="preview-face" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">Camera turns on only when you choose</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result"><div><span>RECOGNIZED WORD</span><strong>Ready to begin</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => navigate("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
+    <section className="preview-section"><div className="preview-inner"><div className="preview-copy"><span className="eyebrow">A LITTLE PREVIEW</span><h2>A live conversation,<br /><em>in your own words.</em></h2><p>When you're ready, open the translator and let the conversation unfold. Clear status, readable results, no surprises.</p><Link to="/register" className="button button-primary">Try the translator <ArrowRight size={16} /></Link></div><div className={`preview-ui ${previewPlaying ? "preview-playing" : ""}`}><div className="preview-top"><span><i /> Translator preview</span><button className="preview-demo-toggle" type="button" aria-pressed={previewPlaying} onClick={() => setPreviewPlaying(!previewPlaying)}>{previewPlaying ? <Pause size={13} /> : <Play size={13} />} {previewPlaying ? "Pause example" : "Play example"}</button></div><div className="preview-cam"><div className="preview-person"><span className="preview-face" /><span className="preview-hand">✋</span><span className="landmark-dots">· · · · ·<br />· · · · · ·</span></div><div className="camera-overlay">{previewPlaying ? "Example only · camera stays off" : "Camera turns on only when you choose"}</div><div className="corner-mark c1" /><div className="corner-mark c2" /><div className="corner-mark c3" /><div className="corner-mark c4" /></div><div className="preview-result" aria-live="polite"><div><span>EXAMPLE PHRASE</span><strong>{previewPlaying ? "Hello." : "Ready to begin"}</strong></div><span className="preview-result-icon"><AudioLines size={18} /></span></div><div className="preview-bottom"><span><i /> Camera off</span><button aria-label="Start translation" onClick={() => navigate("/register")}>Start a translation <ArrowRight size={14} /></button></div></div></div></section>
 
-    <section className="impact-section"><div className="impact-art"><div className="impact-circle"><div className="impact-person impact-person-a">◉</div><div className="impact-person impact-person-b">◉</div><span className="impact-heart">♡</span></div><span className="impact-doodle impact-doodle-a">✦</span><span className="impact-doodle impact-doodle-b">〰</span></div><div className="impact-copy"><span className="eyebrow">ACCESSIBILITY IS CONNECTION</span><h2>Everyone deserves<br />to be <em>understood.</em></h2><p>For millions of people, sign language is how they share a thought, tell a story, and feel seen. We believe helpful technology can make more of those everyday moments possible.</p><p>Sign Voice is an assistive tool—not a replacement for interpreters or the richness of human communication. It is one more way to meet each other halfway.</p><Link className="text-link" to="/about">Our approach to accessibility <ArrowRight size={16} /></Link></div></section>
+    <section className="impact-section"><div className="impact-art"><div className="impact-circle"><svg className="impact-people" viewBox="0 0 320 280" role="img" aria-label="Two people smiling together">
+      <g className="impact-character impact-character-a">
+        <path className="impact-character-body impact-character-body-a" d="M29 280c3-66 26-101 78-106 52 5 75 40 78 106H29Z" />
+        <path className="impact-character-neck" d="M91 145h32v43H91z" />
+        <ellipse className="impact-character-ear" cx="70" cy="102" rx="8" ry="12" />
+        <ellipse className="impact-character-ear" cx="130" cy="102" rx="8" ry="12" />
+        <ellipse className="impact-character-face impact-character-face-a" cx="100" cy="101" rx="36" ry="45" />
+        <path className="impact-character-hair" d="M64 101c-4-34 7-64 37-68 31-4 44 19 39 61-9-13-17-25-20-39-14 16-35 22-56 24Z" />
+        <path className="impact-character-eye" d="M84 101v1m32-1v1" />
+        <path className="impact-character-smile" d="M88 118q12 11 24 0" />
+      </g>
+      <g className="impact-character impact-character-b">
+        <path className="impact-character-body impact-character-body-b" d="M143 280c3-64 26-97 77-102 51 5 74 38 77 102H143Z" />
+        <path className="impact-character-neck impact-character-neck-b" d="M204 149h32v42h-32z" />
+        <ellipse className="impact-character-ear impact-character-ear-b" cx="183" cy="107" rx="8" ry="12" />
+        <ellipse className="impact-character-ear impact-character-ear-b" cx="243" cy="107" rx="8" ry="12" />
+        <ellipse className="impact-character-face impact-character-face-b" cx="213" cy="106" rx="36" ry="45" />
+        <path className="impact-character-hair impact-character-hair-b" d="M177 106c-4-34 7-64 37-68 31-4 44 19 39 61-9-13-17-25-20-39-14 16-35 22-56 24Z" />
+        <path className="impact-character-eye" d="M197 106v1m32-1v1" />
+        <path className="impact-character-smile" d="M201 123q12 11 24 0" />
+      </g>
+    </svg><span className="impact-heart" aria-hidden="true">♡</span></div><span className="impact-doodle impact-doodle-a">✦</span><span className="impact-doodle impact-doodle-b">〰</span></div><div className="impact-copy"><span className="eyebrow">ACCESSIBILITY IS CONNECTION</span><h2>Everyone deserves<br />to be <em>understood.</em></h2><p>For millions of people, sign language is how they share a thought, tell a story, and feel seen. We believe helpful technology can make more of those everyday moments possible.</p><p>Sign Voice is an assistive tool—not a replacement for interpreters or the richness of human communication. It is one more way to meet each other halfway.</p><Link className="text-link" to="/about">Our approach to accessibility <ArrowRight size={16} /></Link></div></section>
 
     <section className="why-section"><div className="section-heading centered"><span className="eyebrow">WHY SIGN VOICE?</span><h2>Thoughtful by <em>design.</em></h2></div><div className="why-grid"><div><span className="why-number">01</span><h3>Built around people</h3><p>Made with accessibility, dignity, and real-world usability in mind.</p></div><div><span className="why-number">02</span><h3>Honest by nature</h3><p>Clear about what the model knows—and what it doesn't.</p></div><div><span className="why-number">03</span><h3>Private by default</h3><p>No stored video. Your account data stays protected by row-level security.</p></div><div><span className="why-number">04</span><h3>Always in your hands</h3><p>Text, speech, and accessibility settings are yours to control.</p></div></div></section>
 
     <section className="faq-section" id="faq"><div className="faq-intro"><span className="eyebrow">GOOD QUESTIONS</span><h2>A few things<br />you might <em>wonder.</em></h2><p>Still curious? We're happy to help make things clearer.</p><a href="mailto:hello@signvoice.app" className="text-link">Talk to our team <ArrowRight size={15} /></a></div><div className="faq-list">{faqs.map(([question, answer], i) => <button className={`faq-item ${openFaq === i ? "faq-open" : ""}`} onClick={() => setOpenFaq(openFaq === i ? null : i)} key={question}><span className="faq-question">{question}<ChevronDown size={18} /></span>{openFaq === i && <span className="faq-answer">{answer}</span>}</button>)}</div></section>
 
     <section className="closing-cta" id="privacy"><div className="cta-pattern" /><span className="eyebrow">A MORE HUMAN WAY FORWARD</span><h2>Let's make space<br />for every <em>voice.</em></h2><p>Start a conversation that starts with understanding.</p><Link to="/register" className="button button-white">Get started for free <ArrowRight size={16} /></Link><span className="cta-note"><ShieldCheck size={14} /> No card needed · Your privacy matters</span></section>
+    </main>
     <Footer />
   </div>;
 }
